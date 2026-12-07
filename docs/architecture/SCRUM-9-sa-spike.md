@@ -4,10 +4,10 @@
 |---|---|
 | Ticket | SCRUM-9 (EPIC 1 · SCRUM-5) |
 | Tác giả | SA |
-| Ngày | 2026-11-23 |
-| Trạng thái | Đã chốt với stakeholder, chờ PO review thứ tự nguồn |
+| Ngày | 2026-11-23, cập nhật 2026-12-07 (thêm Glints) |
+| Trạng thái | Đã chốt với stakeholder, chờ PO review thứ tự nguồn (có Glints) |
 | Đối tượng đọc | Dev, PO |
-| Confluence | https://gm-team-b4cxorr4.atlassian.net/wiki/spaces/SD/pages/99141 |
+| Vị trí tài liệu | Bản chính là file này trong repo (`docs/`). Trang Confluence cũ (SD/99141) ngừng cập nhật từ 2026-12-07. |
 
 ---
 
@@ -23,14 +23,15 @@
 | ADR-006 | Lưu toàn văn JD | Lưu `description_html` (đã sanitize) và `description_text` |
 | ADR-007 | Nhật ký gom tin lưu trong DB | Bảng `crawl_runs` / `crawl_source_results`, hiển thị trên website |
 | ADR-008 | Tìm kiếm không dấu nằm trong MVP | SQLite FTS5 trên cột đã chuẩn hóa. Công sức nhỏ. |
+| ADR-009 | Glints lấy danh sách qua sitemap | Trang tìm kiếm của Glints bị robots.txt cấm. Đọc sitemap tin VN, lọc thô theo slug, chỉ tải chi tiết tin mới. |
 
-Thứ tự làm các nguồn: **ITviec → TopDev → VietnamWorks → TopCV → Trang career**.
+Thứ tự làm các nguồn: **ITviec → TopDev → VietnamWorks → TopCV → Glints → Trang career**. Vị trí của Glints là đề xuất của SA, chờ PO chốt.
 
 ---
 
 ## 2. Đánh giá các trang việc làm
 
-Kiểm tra ngày 2026-11-23, truy cập ẩn danh, mỗi trang 1–3 request.
+Kiểm tra ngày 2026-11-23, truy cập ẩn danh, mỗi trang 1–3 request. Glints kiểm tra ngày 2026-12-07, 6 request.
 
 | Nguồn | Truy cập ẩn danh | Kênh dữ liệu | Trường lấy được | Lương | Rủi ro bị chặn | Kết luận |
 |---|---|---|---|---|---|---|
@@ -38,26 +39,30 @@ Kiểm tra ngày 2026-11-23, truy cập ẩn danh, mỗi trang 1–3 request.
 | **TopDev** | 200 | Danh sách: HTML (`/jobs/search`). Chi tiết: **JSON-LD `JobPosting`** có `identifier` | Đủ trường chuẩn, kèm `skills` | Thường là "Negotiable" | Thấp | ✅ Gom được |
 | **VietnamWorks** | 200 | **JSON API** mà web của họ gọi: `POST ms.vietnamworks.com/job-search/v1.0/search` | jobId, jobTitle, companyName, companyId, companySize, address, prettySalary, `isSalaryVisible`, approvedOn, expiredOn, jobDescription, industries | Có, kèm cờ hiển thị | Thấp. API nội bộ, **không có tài liệu**, có thể đổi bất cứ lúc nào | ✅ Gom được, dễ nhất |
 | **TopCV** | 200, ~46 tin/trang | Danh sách: HTML. Chi tiết: **JSON-LD `JobPosting`** | Đủ trường, **trừ `skills`**. Có `occupationalCategory` và `industry` | Có, min/max VND | Trung bình (có Cloudflare) | ✅ Gom được. **Phải lọc ngành IT** vì kết quả tìm kiếm lẫn tin không thuộc IT |
+| **Glints VN** | 200, không gặp challenge | Danh sách: **sitemap `sitemap_job_vn_*.xml`** (46 file, chỉ chứa tin VN). Chi tiết: **JSON-LD `JobPosting`**, kèm `__NEXT_DATA__` | title, hiringOrganization (name, sameAs, logo), jobLocation (addressRegion, addressCountry), skills, datePosted, validThrough, employmentType, occupationalCategory, description | Có khi nhà tuyển dụng bật hiển thị: JSON-LD có `baseSalary` (min/max, VND, theo tháng). Mẫu 30 tin IT: 14 tin có lương | Thấp. Riêng trang tìm kiếm `explore?*` bị robots.txt cấm | ✅ Gom được, qua sitemap (ADR-009) |
 | **Indeed VN** | **403** ngay request đầu | Không có | Không có | Không có | Cao | ❌ Dời sau MVP |
 
 **Đối chiếu với các trường chuẩn của EPIC 1:**
 
-| Trường chuẩn | ITviec | TopDev | VNW | TopCV |
-|---|---|---|---|---|
-| Tên vị trí | ✅ | ✅ | ✅ | ✅ |
-| Công ty | ✅ | ✅ | ✅ | ✅ |
-| Địa điểm | ✅ | ✅ | ✅ | ✅ |
-| Cấp bậc | Suy ra từ tiêu đề và kinh nghiệm | Suy ra | ✅ (jobLevel) | Suy ra từ `experienceRequirements` |
-| Mức lương | ✅ (JSON-LD) | Một phần | ✅ khi `isSalaryVisible` | ✅ |
-| Kỹ năng | ✅ | ✅ | ✅ (skills) | ⚠️ Không có, phải trích từ JD |
-| Ngày đăng | ✅ | ✅ | ✅ (approvedOn) | ✅ |
-| Ngày thu thập đầu, Nguồn, Link gốc | Hệ thống tự sinh | ← | ← | ← |
+| Trường chuẩn | ITviec | TopDev | VNW | TopCV | Glints |
+|---|---|---|---|---|---|
+| Tên vị trí | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Công ty | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Địa điểm | ✅ | ✅ | ✅ | ✅ | ✅ (`addressRegion`) |
+| Cấp bậc | Suy ra từ tiêu đề và kinh nghiệm | Suy ra | ✅ (jobLevel) | Suy ra từ `experienceRequirements` | Suy ra từ tiêu đề và `min/maxYearsOfExperience` trong `__NEXT_DATA__` |
+| Mức lương | ✅ (JSON-LD) | Một phần | ✅ khi `isSalaryVisible` | ✅ | ✅ khi nhà tuyển dụng bật (`shouldShowSalary`) |
+| Kỹ năng | ✅ | ✅ | ✅ (skills) | ⚠️ Không có, phải trích từ JD | ✅ (chuỗi, phân tách bằng dấu phẩy) |
+| Ngày đăng | ✅ | ✅ | ✅ (approvedOn) | ✅ | ⚠️ `datePosted` là ngày tạo tin. Tin được làm mới vẫn giữ ngày cũ |
+| Ngày thu thập đầu, Nguồn, Link gốc | Hệ thống tự sinh | ← | ← | ← | ← |
 
 **Trả lời câu hỏi mở của ticket:**
 - *Nguồn nào bắt buộc đăng nhập?* Không nguồn nào. ITviec và TopDev chỉ ẩn lương trên giao diện.
-- *Có kênh dữ liệu chính thức không?* 4 trang việc làm thì không. API của VietnamWorks là API nội bộ. Nhiều trang career dùng ATS có API công khai (xem mục 3).
+- *Glints (PO hỏi ngày 27/11):*
+  - **Lọc được tin tại Việt Nam.** Glints chia sitemap theo quốc gia (`sitemap_job_vn_*`, `_sg_`, `_my_`...). Đường dẫn tin VN có tiền tố `/vn/`, và JSON-LD có `addressCountry = VN`. Cả 30 tin trong mẫu đều là VN.
+  - **Không cần đăng nhập để xem chi tiết tin hay lương.** Lương do nhà tuyển dụng chọn có công khai hay không (`shouldShowSalary`). Khi công khai, lương có trong JSON-LD. Khi không, người đã đăng nhập cũng không thấy. Đăng nhập chỉ cần để nộp đơn và để xem sâu danh sách tìm kiếm, mà adapter không dùng trang tìm kiếm.
+- *Có kênh dữ liệu chính thức không?* 5 trang việc làm (kể cả Glints) thì không. Glints chỉ công bố sitemap. API của VietnamWorks là API nội bộ. Nhiều trang career dùng ATS có API công khai (xem mục 3).
 
-**Điều khoản sử dụng:** robots.txt của cả 4 trang đều cho phép các đường dẫn ta cần (VNW không có robots.txt). SA **chưa đọc toàn văn điều khoản sử dụng**. Các trang việc làm VN thường cấm thu thập tự động. Hệ thống chỉ dùng cá nhân, chạy mỗi ngày một lần với tốc độ chậm, nên rủi ro thấp nhưng vẫn còn. Stakeholder cần chấp nhận rủi ro này.
+**Điều khoản sử dụng:** robots.txt của cả 4 trang đều cho phép các đường dẫn ta cần (VNW không có robots.txt). robots.txt của Glints cấm `*/opportunities/jobs/explore?*` (trang tìm kiếm có tham số), cho phép trang chi tiết tin và công bố sitemap. Vì vậy adapter Glints chỉ dùng sitemap và trang chi tiết. Khi spike, SA đã gọi trang tìm kiếm 1 lần để xem cấu trúc dữ liệu; adapter không được gọi đường dẫn này. SA **chưa đọc toàn văn điều khoản sử dụng**. Các trang việc làm VN thường cấm thu thập tự động. Hệ thống chỉ dùng cá nhân, chạy mỗi ngày một lần với tốc độ chậm, nên rủi ro thấp nhưng vẫn còn. Stakeholder cần chấp nhận rủi ro này.
 
 ---
 
@@ -118,7 +123,7 @@ flowchart LR
     DB[(SQLite WAL<br/>data/autoapply.db)]
     CFG[[autoapply.config.yaml]]
   end
-  EXT[(ITviec · TopDev · VNW · TopCV<br/>SmartRecruiters · Workday · WP · Feeds)]
+  EXT[(ITviec · TopDev · VNW · TopCV · Glints<br/>SmartRecruiters · Workday · WP · Feeds)]
 
   UI --> CORE
   SA -->|insert crawl_requests| CORE
@@ -186,7 +191,7 @@ sequenceDiagram
 ```ts
 // packages/core/src/sources/types.ts
 export type SourceId =
-  | 'itviec' | 'topdev' | 'vietnamworks' | 'topcv'
+  | 'itviec' | 'topdev' | 'vietnamworks' | 'topcv' | 'glints'
   | `career:${string}`;               // career:bosch, career:vng ...
 
 export interface SourceAdapter {
@@ -402,9 +407,9 @@ CREATE TABLE crawl_requests (
 | Công ty mẹ | Alias trong cấu hình watchlist (ví dụ `FPT IS`, `FPT Software`) tạo công ty con có `parent_id` trỏ về FPT. Một tin được coi là thuộc watchlist khi công ty của tin hoặc công ty mẹ có `is_watchlist = 1`. |
 | Cấp bậc | Ưu tiên trường cấp bậc của nguồn. Không có thì suy từ tiêu đề: `intern/thực tập/học việc`, `fresher`, `junior`, `middle/mid`, `senior/sr`, `lead/leader/principal`, `manager/head`. Không suy được thì để `null`, không đoán. |
 | Lương | `negotiable = true` khi nguồn ghi "Thương lượng"/"Negotiable"/"Cạnh tranh". Không có số thì `min/max = null`, website hiển thị "Không công bố". **Không quy đổi tiền tệ.** |
-| Lọc Việt Nam | Trang việc làm VN: giữ lại, trừ khi `countryCode` khác `VN`. Career toàn cầu (Bosch, DXC, NashTech): lọc ngay ở API, và chỉ giữ tin có `countryCode = VN`. |
+| Lọc Việt Nam | Trang việc làm VN: giữ lại, trừ khi `countryCode` khác `VN`. Career toàn cầu (Bosch, DXC, NashTech): lọc ngay ở API, và chỉ giữ tin có `countryCode = VN`. Glints: chỉ đọc sitemap `sitemap_job_vn_*`, rồi giữ tin có `addressCountry = VN`. |
 | Lọc tiêu chí (SCRUM-17) | Trong cùng một mục: thỏa **một trong** các từ. Giữa các mục: thỏa **tất cả**. Từ khóa loại trừ áp vào tiêu đề. **Tin thiếu dữ liệu của một mục thì không bị loại vì mục đó**, ví dụ tin không có cấp bậc vẫn qua bộ lọc cấp bậc. Riêng mục kỹ năng được so trên `skills + title + description_text`. |
-| Lọc ngành IT (VNW, TopCV) | Dùng trường ngành của nguồn (VNW `industries`/`jobFunction`, TopCV `occupationalCategory`/`industry`) cộng với bộ lọc tiêu chí ở trên |
+| Lọc ngành IT (VNW, TopCV, Glints) | Dùng trường ngành của nguồn (VNW `industries`/`jobFunction`, TopCV `occupationalCategory`/`industry`, Glints `occupationalCategory`) cộng với bộ lọc tiêu chí ở trên. Với Glints, `industry` là ngành của công ty, không phải của tin, nên không dùng để lọc. |
 | Sanitize JD | Dùng `sanitize-html` với allowlist thẻ định dạng cơ bản, bỏ `script/style/iframe/on*`. **Bắt buộc**, vì đây là nội dung lấy từ bên ngoài rồi render trong web. |
 
 ---
@@ -428,6 +433,7 @@ sources:                      # bật/tắt từng nguồn (SCRUM-18)
   topdev:        { enabled: true,  maxPages: 5 }
   vietnamworks:  { enabled: true,  maxPages: 5 }
   topcv:         { enabled: true,  maxPages: 5 }
+  glints:        { enabled: true }   # đọc toàn bộ sitemap tin VN (~46 file), maxPages không áp dụng (ADR-009)
 
 watchlist:                    # công ty theo dõi (ADR-005)
   - name: FPT
@@ -500,6 +506,8 @@ http:
 | R7 | XSS từ JD lấy về | Thấp | Cao | Sanitize trước khi lưu, render bằng allowlist |
 | R8 | Hai tiến trình ghi SQLite cùng lúc | Thấp | Thấp | Bật WAL + `busy_timeout=5000`. Web chỉ ghi `job_marks` và `crawl_requests`. |
 | R9 | Máy ngủ hoặc tắt vào giờ gom | Cao | Thấp | Gom bù khi khởi động (SCRUM-16 AC2) |
+| R10 | Glints: sitemap không có `lastmod`, không sắp theo ngày, nên mỗi lần gom phải đọc cả ~46 file (~2 phút). Lọc theo slug có thể sót tin mà tiêu đề không chứa từ khóa nào | Chắc chắn | Thấp | Chỉ tải chi tiết tin mới. Slug là tiêu đề đã bỏ dấu, nên khớp được với `normalizeSearch`. Nếu sót nhiều, cân nhắc tải hết rồi lọc theo `occupationalCategory`, nhưng như vậy phải tải ~4.600 tin, chi phí cao hơn nhiều. |
+| R11 | Glints đổi robots.txt hoặc bỏ sitemap | Thấp | TB | PoliteHttpClient kiểm tra robots.txt. Không đọc được sitemap thì ném `LAYOUT_CHANGED`. |
 
 ---
 
@@ -514,10 +522,11 @@ http:
 | 2 | TopDev | 1 | SCRUM-11 |
 | 3 | VietnamWorks | 1 | SCRUM-12 |
 | 4 | TopCV, gồm lọc ngành và trích kỹ năng từ JD | 2 | SCRUM-13 |
-| 5 | Mô hình công ty + watchlist + ghép alias | 2 | *Story mới (đề xuất)* |
-| 6 | Career: SmartRecruiters (Bosch), WP (NashTech), Atom (Hilo) | 1,5 | SCRUM-15 |
-| 7 | Career: Workday (DXC), JSON-LD links (Base), VNG | 3 | SCRUM-15 |
-| 8 | Career: MISA (HTML riêng) | 1 | SCRUM-15 |
+| 5 | Glints: đọc sitemap, lọc theo slug, đọc JSON-LD trang chi tiết | 1,5 | SCRUM-23 |
+| 6 | Mô hình công ty + watchlist + ghép alias | 2 | *Story mới (đề xuất)* |
+| 7 | Career: SmartRecruiters (Bosch), WP (NashTech), Atom (Hilo) | 1,5 | SCRUM-15 |
+| 8 | Career: Workday (DXC), JSON-LD links (Base), VNG | 3 | SCRUM-15 |
+| 9 | Career: MISA (HTML riêng) | 1 | SCRUM-15 |
 | — | Indeed | Dời sau MVP | SCRUM-14 |
 
 ---
@@ -534,7 +543,7 @@ http:
 - **Hệ quả:** hai tiến trình giao tiếp qua DB (`crawl_requests`), không có IPC riêng. **Điều kiện nâng lên NestJS:** cần nhiều người dùng hoặc đăng nhập, EPIC 4 cần job dài chạy qua queue (BullMQ + Redis), hoặc đưa lên server. Khi đó `packages/core` dùng lại nguyên vẹn.
 
 ### ADR-002: Lấy dữ liệu từ JSON-LD hoặc API trước, không dùng headless browser
-- **Bối cảnh:** ITviec, TopDev, TopCV và Base có JSON-LD `JobPosting`. VNW, Bosch, DXC, NashTech có JSON API. Hilo có Atom feed.
+- **Bối cảnh:** ITviec, TopDev, TopCV, Glints và Base có JSON-LD `JobPosting`. VNW, Bosch, DXC, NashTech có JSON API. Hilo có Atom feed.
 - **Chọn:** thứ tự ưu tiên là API, rồi JSON-LD, rồi HTML selector. Không dùng Playwright trong MVP.
 - **Hệ quả:** bộ cài nhẹ, ít bị gãy khi trang đổi giao diện. Không gom được trang chỉ render bằng JS mà không có API (FPT, Viettel), nhưng đã có watchlist bù lại.
 
@@ -565,6 +574,24 @@ http:
 - **Chọn:** FTS5 trên cột `search_text` đã chuẩn hóa. Câu truy vấn cũng chuẩn hóa theo cùng cách.
 - **Hệ quả:** khoảng 0,5 ngày công. SCRUM-20 giữ nguyên AC1.
 
+### ADR-009: Glints lấy danh sách qua sitemap, không qua trang tìm kiếm
+
+- **Bối cảnh:** PO bổ sung Glints ngày 2026-11-27 (SCRUM-23). Trang tìm kiếm `/vn/opportunities/jobs/explore?...` có sẵn dữ liệu đầy đủ trong `__NEXT_DATA__` (30 tin/trang, lọc được `CountryCode=VN`), nhưng robots.txt cấm `*/opportunities/jobs/explore?*`. Trang chi tiết tin được phép và có JSON-LD `JobPosting`. Glints công bố sitemap tin theo từng quốc gia.
+- **Phương án:**
+    - (A) Gọi trang tìm kiếm. Trái robots.txt và ràng buộc ở mục 5.2. Loại.
+    - (B) Gọi GraphQL API mà trang tìm kiếm dùng. SA chưa kiểm tra. robots.txt không cấm đường dẫn API, nhưng dùng API để làm đúng việc robots.txt cấm là lách luật. Loại.
+    - (C) Đọc sitemap `sitemap_job_vn_*.xml` rồi tải trang chi tiết.
+- **Chọn C.** Luồng của adapter:
+    1. Đọc `https://glints.com/sitemap_index.xml`, lấy các file `sitemap_job_vn_*.xml`.
+    2. Lấy URL tin từ từng file. Bỏ bản `/vn/en/` vì trùng bản tiếng Việt. `sourceJobId` là UUID ở cuối URL. Không dùng `identifier.value` trong JSON-LD, vì đó không phải ID của tin.
+    3. Lọc thô theo slug: đổi `-` thành khoảng trắng, so với `normalizeSearch` của `titleKeywords` và `excludeTitleKeywords`.
+    4. Chỉ tải trang chi tiết của tin chưa có trong DB. Đọc JSON-LD. Cần cấp bậc thì đọc thêm `minYearsOfExperience`/`maxYearsOfExperience` trong `__NEXT_DATA__` của cùng trang, không gửi thêm request.
+- **Hệ quả:**
+    - Mỗi lần gom thêm ~46 request sitemap (~2 phút). Đây là ngoại lệ của `maxPages`.
+    - Sitemap không có ngày, nên không dừng sớm được khi gặp tin cũ.
+    - Nếu `titleKeywords` rỗng thì adapter ghi `skipped` kèm lý do, để tránh tải chi tiết ~4.600 tin.
+    - Spike thấy nhiều tin thực tập và tin không thuộc IT có chữ "Engineer" (Sales Engineer, Mechanical Engineer). Bộ lọc `excludeTitleKeywords` và `occupationalCategory` xử lý được.
+
 ---
 
 ## 13. Câu hỏi còn mở
@@ -576,3 +603,13 @@ http:
 | Q3 | Chấp nhận rủi ro điều khoản sử dụng của các trang việc làm (mục 2, R5)? | Stakeholder / PO |
 | Q4 | Tạo story "Làm giàu dữ liệu công ty và watchlist" (ADR-005)? | PO |
 | Q5 | Alias trong watchlist của FPT và Viettel đã đủ chưa? Danh sách hiện tại là bản đầu do SA đề xuất. | Stakeholder |
+| Q6 | Glints nằm ở đâu trong thứ tự làm? SA đề xuất sau TopCV, trước trang career (mục 11). | PO |
+
+---
+
+## 14. Lịch sử thay đổi
+
+| Ngày | Thay đổi |
+|---|---|
+| 2026-11-23 | Bản đầu: đánh giá 5 nguồn, trang career, kiến trúc, ADR-001 đến ADR-008 |
+| 2026-12-07 | Thêm Glints theo yêu cầu PO (SCRUM-23): bảng đánh giá, ADR-009, R10–R11, bước 5 của thứ tự làm, Q6. Chuyển bản chính từ Confluence về repo. |
